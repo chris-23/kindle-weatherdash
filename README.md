@@ -21,7 +21,9 @@ Only the Pi talks to the weather API. The Kindle only downloads a finished image
 | `pi/icons.py` | Weather icons drawn with Pillow shapes (`python3 pi/icons.py out/icons.png` renders a contact sheet) |
 | `pi/config.toml` | Location, paths, fonts, rotation |
 | `pi/sample.json` | A saved Open-Meteo response for offline rendering |
-| `kindle/` | Kindle client config and scripts (not built yet) |
+| `kindle/dashboard/` | Kindle client: `dash.sh` loop, `config.sh`, `start.sh`, `stop.sh` |
+| `kindle/extensions/weatherdash/` | KUAL menu entry to start the dashboard |
+| `kindle/deploy.sh` | Copies the client to the Kindle over SSH |
 
 ## The renderer
 
@@ -183,6 +185,55 @@ Backups of `/mnt/us` (outside this repo):
 - The clock is correct in UTC, but its zone file labels December as "CEST".
   Use epoch seconds and an explicit `TZ=CET-1CEST,M3.5.0,M10.5.0/3` for local time.
 
+### Dashboard client (`kindle/`)
+
+`kindle/dashboard/dash.sh` stops the Kindle UI and loops:
+
+1. Wi-Fi on (waits up to 30 s), download `weather.png` from the Pi (20 s
+   timeout, one retry after 10 s). If the download fails, the old image stays.
+2. Draw it with `eips`; every 4th update is a full flashing refresh (hourly
+   by day) against ghosting.
+3. Draw a note into the footer when needed: "Keine Verbindung seit HH:MM"
+   after an hour without a successful download, "Akku NN %" at 15 % or less.
+4. Sleep until the next slot: :02/:17/:32/:47 from 06:00 to 23:00, hourly at
+   :02 at night (two minutes after the Pi renders).
+   - On battery: Wi-Fi off, RTC alarm, suspend to RAM.
+   - On USB power: stays awake with Wi-Fi on, so SSH works. To maintain the
+     Kindle, plug it in.
+
+Settings are in `kindle/dashboard/config.sh`. Deploy with
+`kindle/deploy.sh` (USBNetwork must be on), which copies the client to
+`/mnt/us/dashboard` and the KUAL entry to `/mnt/us/extensions/weatherdash`.
+
+**Start**: KUAL → Wetter-Dashboard → "Starten", or over SSH
+`/mnt/us/dashboard/start.sh`. Nothing starts at boot.
+
+**Stop / way out**, in order of preference:
+
+1. **Press the power button briefly.** The loop sees the press (IRQ counter
+   `max77696-onkey_press`), shows "Wetter-Dashboard beendet …" and starts the
+   Kindle UI again. The UI needs about 2 minutes until the home screen appears.
+2. Over SSH (only reachable while on USB power or between cycles):
+   `/mnt/us/dashboard/stop.sh`.
+3. Hold the power button for about 40 s. The Kindle restarts into its normal
+   UI, because nothing starts the dashboard at boot.
+
+**Log**: `/mnt/us/dashboard/dash.log` (one line per cycle with result,
+battery level and power source; rotated at 256 KB to `dash.log.1`).
+
+```bash
+ssh -o ForwardAgent=no -x root@192.168.178.28 tail -20 /mnt/us/dashboard/dash.log
+```
+
+Lessons from testing on this PW3:
+
+- `stop framework` alone is not enough: `blanket` crashes about 30 s later,
+  X restarts and wipes the screen (and X restarts count towards a reboot
+  limit). `stop lab126_gui` with SIGTERM ignored, as KOReader does, works.
+- `start lab126_gui` reports "running" at once, but the Java UI needs about
+  1.5 minutes before it draws anything.
+- FBInk ignores `-C`/`-B` for TrueType text; use `-h` for white on black.
+
 ### Removing USBNetwork, MRPI, KUAL
 
 - USBNetwork: copy `~/kindle-backups/packages/Update_usbnet_0.22.N_uninstall.bin`
@@ -195,4 +246,5 @@ Backups of `/mnt/us` (outside this repo):
 ## Stopping and reverting
 
 - Pi: see [Stop and revert](#stop-and-revert) above.
-- Kindle: to be written once the client exists.
+- Kindle: see the dashboard client's "Stop / way out" above, and
+  "Removing USBNetwork, MRPI, KUAL".

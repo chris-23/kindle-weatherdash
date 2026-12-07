@@ -37,6 +37,11 @@ ui_stop() {
 }
 
 ui_start() {
+    # The Java UI needs ~1.5 min until it draws; until then the e-ink would
+    # keep showing the dashboard, so say what is happening.
+    fbink -q -c -f -m -M -t regular="$NOTE_FONT",px=44,padding=HORIZONTAL \
+        "Wetter-Dashboard beendet.
+Die Kindle-Oberfläche startet (ca. 2 Minuten) …"
     lipc-set-prop com.lab126.powerd preventScreenSaver 0
     start lab126_gui >/dev/null 2>&1
 }
