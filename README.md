@@ -125,14 +125,72 @@ pi/uninstall.sh
 
 ## Kindle
 
-Not set up yet. Facts from discovery (2026-12-07):
+### Access
 
-- Kindle Paperwhite 7th gen (PW3), firmware 5.16.2.1.1, jailbroken with
-  WinterBreak (`jb.sh v2.6.0`). WinterBreak installs the hotfix and blocks OTA
-  updates itself.
-- USB data link to the Ubuntu PC works (mounts as a 3 GB drive).
-- Backup of `/mnt/us` taken right after the jailbreak:
-  `~/kindle-backups/mnt-us-2026-12-07-post-winterbreak` (outside this repo).
+```bash
+ssh -o ForwardAgent=no -x root@192.168.178.28     # key: ~/.ssh/id_ed25519
+```
+
+SSH runs only while USBNetwork is on. After every Kindle restart, turn it on
+again in KUAL → USBNetwork → "\* Toggle USBNetwork \*" ("SSH at boot" is
+deliberately off). The USB cable then still works as a normal drive.
+
+Settings in `/mnt/us/usbnet/etc/config` (the rest is default):
+`USE_WIFI="true"`, `USE_WIFI_SSHD_ONLY="true"` (SSH over Wi-Fi, USB stays
+mass storage), `QUIET_DROPBEAR="true"`. Public keys go in
+`/mnt/us/usbnet/etc/authorized_keys`. The root account is locked, so over
+Wi-Fi only key login works.
+
+To show the dashboard by hand (the Kindle UI will draw over it after a while):
+
+```sh
+curl -o /tmp/weather.png http://192.168.178.56:8081/weather.png
+/usr/sbin/eips -c && /usr/sbin/eips -f -g /tmp/weather.png
+```
+
+### What is installed
+
+Installed 2026-12-07 after the WinterBreak jailbreak. The packages, including
+the USBNetwork uninstaller, are kept in `~/kindle-backups/packages/`.
+
+| Package | Installed how | Where |
+| --- | --- | --- |
+| KUAL (PEKI, from kindlemodding.org) | `KUAL.sh` + `KUAL.jar` copied to `documents/`, then tapped once in the library. This writes the booklet to `/opt/amazon/ebook/booklet/KUALBooklet.jar` and registers it in `/var/local/appreg.db` | Library item "KUAL" |
+| MRPI 1.7.N (kindlemodding.org "khf" build) | `extensions/MRInstaller/` and `mrpackages/` copied over USB. Uses the PW2 binaries on this firmware | KUAL → Helper → Install MR Packages |
+| USBNetwork 0.22.N (NiLuJe, `Update_usbnet_0.22.N_install_pw2_and_up.bin`) | Copied to `mrpackages/`, installed with MRPI | `/mnt/us/usbnet`, KUAL → USBNetwork |
+
+Backups of `/mnt/us` (outside this repo):
+
+- `~/kindle-backups/mnt-us-2026-12-07-post-winterbreak`: before any change
+- `~/kindle-backups/mnt-us-2026-12-07-post-usbnet`: after KUAL, MRPI and USBNetwork
+
+### Device facts (checked on the device, 2026-12-07)
+
+- Kindle Paperwhite 7th gen (PW3, "Muscat"/Wario, i.MX6 SoloLite), firmware
+  5.16.2.1.1, kernel 3.0.35, soft-float (`/lib/ld-linux.so.3`). Jailbroken with
+  WinterBreak (`jb.sh v2.6.0`), which installed the hotfix and blocks OTA updates.
+- Fixed IP 192.168.178.28 (FRITZ!Box reservation).
+- Framebuffer 1072 × 1448, 8 bpp grey, portrait (`eips -i`; FBInk sees
+  "PaperWhite 3"). The Pi's PNG matches it 1:1.
+- Tools: `/usr/sbin/eips`, `/usr/bin/fbink` (v1.25), `/usr/bin/curl`, busybox
+  `wget`, `rtcwake`, `lipc-get-prop`/`lipc-set-prop`, `gasgauge-info`.
+- UI: upstart jobs `framework` and `lab126_gui` (there is no `/etc/init.d/framework`).
+- RTCs: `rtc0`/`rtc1` (max77696 PMIC), `rtc2` (snvs). There is no
+  `/sys/devices/platform/mxc_rtc.0`, the path kindle-dash uses.
+- Power: `lipc-get-prop com.lab126.powerd isCharging`,
+  `/sys/class/power_supply/max77696-battery/status` (Discharging/Charging/Full).
+- Wi-Fi: `lipc-get-prop com.lab126.wifid cmState` (CONNECTED), `enable` 0/1.
+- The clock is correct in UTC, but its zone file labels December as "CEST".
+  Use epoch seconds and an explicit `TZ=CET-1CEST,M3.5.0,M10.5.0/3` for local time.
+
+### Removing USBNetwork, MRPI, KUAL
+
+- USBNetwork: copy `~/kindle-backups/packages/Update_usbnet_0.22.N_uninstall.bin`
+  into `mrpackages/`, then KUAL → Helper → Install MR Packages.
+- MRPI: delete `extensions/MRInstaller` and `mrpackages/`.
+- KUAL: delete `documents/KUAL.sh` (the booklet in `/opt` stays, harmless).
+- Never put an official firmware `.bin` in the root folder or run
+  "Update Your Kindle" unless you mean to un-jailbreak.
 
 ## Stopping and reverting
 
