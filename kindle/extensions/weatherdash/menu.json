@@ -1,0 +1,17 @@
+{
+	"items": [
+	{
+		"name": "Wetter-Dashboard",
+		"priority": 0,
+		"items": [
+		{
+			"name": "Starten (Ende: Power-Taste kurz drücken)",
+			"action": "/mnt/us/dashboard/start.sh",
+			"exitmenu": true,
+			"status": false,
+			"internal": "status Dashboard startet ..."
+		}
+		]
+	}
+	]
+}
