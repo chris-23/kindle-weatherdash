@@ -14,7 +14,6 @@ import os
 import resource
 import sys
 import tempfile
-import time
 import tomllib
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -264,8 +263,16 @@ def save_atomic(img, path):
         raise
 
 
+def process_seconds():
+    """Wall time since this process started, including interpreter start-up and imports."""
+    with open("/proc/self/stat") as f:
+        start_ticks = int(f.read().rsplit(")", 1)[1].split()[19])  # field 22, starttime
+    with open("/proc/uptime") as f:
+        uptime = float(f.read().split()[0])
+    return uptime - start_ticks / os.sysconf("SC_CLK_TCK")
+
+
 def main():
-    t0 = time.monotonic()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", required=True)
@@ -298,7 +305,7 @@ def main():
     save_atomic(img, args.out)
 
     ru = resource.getrusage(resource.RUSAGE_SELF)
-    print(f"wrote {args.out}: {time.monotonic() - t0:.2f}s wall, {ru.ru_utime + ru.ru_stime:.2f}s CPU, "
+    print(f"wrote {args.out}: {process_seconds():.2f}s wall, {ru.ru_utime + ru.ru_stime:.2f}s CPU, "
           f"peak RSS {ru.ru_maxrss / 1024:.0f} MB" + (f", stale data from {fetched_at:%Y-%m-%d %H:%M}" if stale else ""))
     return status
 

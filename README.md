@@ -49,8 +49,9 @@ Behaviour when the API is down:
 - With no cache at all, it renders a "Keine Wetterdaten" page and exits with
   status 1, so the failure shows up in the systemd journal.
 
-Measured on the Pi 2B (throttled by under-voltage, `nice 19`): about 2.8 s per
-render including Python startup, 28–31 MB peak RSS.
+Measured on the Pi 2B as the systemd service (throttled by under-voltage,
+`Nice=19`, `CPUQuota=50%`): about 7 s wall per run including Python start-up
+and the API fetch, 3.5 s CPU, 31 MB peak RSS. The web server uses about 14 MB.
 
 ## Changing the location
 
