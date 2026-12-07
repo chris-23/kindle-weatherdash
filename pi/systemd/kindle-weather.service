@@ -1,0 +1,25 @@
+[Unit]
+Description=Render Kindle weather PNG
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=kindle-weather
+Group=kindle-weather
+ExecStart=/usr/bin/python3 /opt/kindle-weather/render.py --config /opt/kindle-weather/config.toml --out /var/lib/kindle-weather/www/weather.png
+# Keep the music first: lowest CPU and IO priority, at most half a core.
+# MemoryMax= is left out because the kernel runs with cgroup_disable=memory.
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=50%
+# Fetch retries can take up to ~45 s; anything longer is stuck.
+TimeoutStartSec=120
+# Creates /var/lib/kindle-weather (cache) and .../www (served) for User=
+StateDirectory=kindle-weather kindle-weather/www
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

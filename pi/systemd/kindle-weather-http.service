@@ -1,0 +1,21 @@
+[Unit]
+Description=Serve the Kindle weather PNG on port 8081 (LAN only)
+After=network.target
+
+[Service]
+User=kindle-weather
+Group=kindle-weather
+# IPv4 only; the FRITZ!Box forwards nothing to this port
+ExecStart=/usr/bin/python3 -m http.server 8081 --bind 0.0.0.0 --directory /var/lib/kindle-weather/www
+Restart=on-failure
+RestartSec=10
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

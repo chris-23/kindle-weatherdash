@@ -61,7 +61,54 @@ render including Python startup, 28–31 MB peak RSS.
 
 ## Pi
 
-Not deployed yet. Facts from discovery (2026-12-07):
+### Deploy
+
+```bash
+pi/deploy.sh            # default target root@musicpi
+```
+
+The script is safe to run again after every change. It:
+
+1. creates the system user `kindle-weather` (no login, no home) and the folders
+   `/opt/kindle-weather` (code) and `/var/lib/kindle-weather` (cache; its
+   `www/` subfolder is what gets served),
+2. copies `pi/*.py` and `pi/config.toml` to `/opt/kindle-weather` with rsync,
+3. installs the three units from `pi/systemd/` into `/etc/systemd/system/`,
+4. renders once, enables the timer and the web server, and fetches the PNG
+   over HTTP as a check.
+
+| Unit | Does |
+| --- | --- |
+| `kindle-weather.timer` | Starts the render at :00, :15, :30, :45 (`Persistent=true` catches up after downtime) |
+| `kindle-weather.service` | One render as `kindle-weather`, `Nice=19`, idle IO, `CPUQuota=50%`, read-only system |
+| `kindle-weather-http.service` | `python3 -m http.server 8081` on IPv4, serving only `/var/lib/kindle-weather/www` |
+
+The image is at `http://musicpi:8081/weather.png` (or `http://192.168.178.56:8081/weather.png`).
+
+### Check
+
+```bash
+ssh root@musicpi journalctl -u kindle-weather -n 20      # one line per render: time, CPU, peak RSS
+ssh root@musicpi systemctl list-timers kindle-weather.timer
+curl -o /tmp/w.png http://musicpi:8081/weather.png
+```
+
+### Stop and revert
+
+```bash
+# Pause: no more renders, nothing served (the files stay)
+ssh root@musicpi systemctl disable --now kindle-weather.timer kindle-weather-http.service
+# Resume
+ssh root@musicpi systemctl enable --now kindle-weather.timer kindle-weather-http.service
+# Remove everything deploy.sh created (units, /opt and /var/lib folders, user)
+pi/uninstall.sh
+```
+
+`uninstall.sh` leaves Python and Pillow installed. To remove them too:
+`ssh root@musicpi apt purge python3-pil python3-minimal`, and check what
+`apt autoremove` would remove before agreeing to it.
+
+### Facts from discovery (2026-12-07)
 
 - `musicpi` = 192.168.178.56 (DHCP reservation in the FRITZ!Box), Raspberry Pi 2
   Model B, DietPi 10.8 on Debian 13 trixie, armv7l, SSH server is Dropbear
@@ -88,4 +135,5 @@ Not set up yet. Facts from discovery (2026-12-07):
 
 ## Stopping and reverting
 
-To be written once the Pi service and Kindle client exist.
+- Pi: see [Stop and revert](#stop-and-revert) above.
+- Kindle: to be written once the client exists.
