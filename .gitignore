@@ -22,3 +22,7 @@ cache.json
 *.key
 id_*
 kindle-backups/
+
+# 3D-print models (third-party, not part of this project)
+*.stl
+*.STL
