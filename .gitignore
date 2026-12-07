@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local renders and runtime state (generated, never committed)
+out/
+*.png
+!docs/*.png
+cache.json
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Secrets and Kindle backups (backups live outside the repo anyway)
+*.pem
+*.key
+id_*
+kindle-backups/

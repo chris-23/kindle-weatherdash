@@ -1,0 +1,23 @@
+# Kindle weather dashboard: renderer config.
+# To change the location, edit [location] and run pi/deploy.sh again.
+# Coordinates: https://geocoding-api.open-meteo.com/v1/search?name=PLACE&language=de
+
+[location]
+name = "Germering"
+latitude = 48.1339
+longitude = 11.3765
+timezone = "Europe/Berlin"
+
+[paths]
+# Last good API response; used when a fetch fails. Not served over HTTP.
+cache = "/var/lib/kindle-weather/cache.json"
+
+[fonts]
+# From the Debian package fonts-dejavu-core
+regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+[display]
+# Turn the finished image counter-clockwise by 0, 90, 180 or 270 degrees
+# if the Kindle shows it the wrong way round.
+rotate = 0
