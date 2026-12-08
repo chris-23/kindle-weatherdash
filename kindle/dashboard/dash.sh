@@ -131,20 +131,31 @@ next_slot_secs() {
 
 sleep_until() {  # $1 = epoch; returns 1 if the power button was pressed
     before=$(button_presses)
-    while [ $(( $1 - $(date +%s) )) -gt 5 ]; do
+    while :; do
+        left=$(( $1 - $(date +%s) ))
+        [ $left -le 0 ] && return 0
         if on_power; then
             # Awake with Wi-Fi on, so SSH works as soon as the Kindle is plugged in
             [ "$(lipc-get-prop com.lab126.wifid enable)" = 1 ] || lipc-set-prop com.lab126.wifid enable 1
-            sleep 5
+            if [ $left -lt 5 ]; then sleep $left; else sleep 5; fi
+        elif [ $left -lt 30 ]; then
+            sleep $left  # not worth a suspend
         else
             lipc-set-prop com.lab126.wifid enable 0
+            # Relative alarm: the RTC runs seconds ahead of the system clock, so
+            # an absolute system time fires early, and re-arming it then lands
+            # in the past, which the kernel silently drops (asleep for good).
             echo 0 > "$WAKEALARM"
-            echo "$1" > "$WAKEALARM"
-            echo mem > /sys/power/state 2>/dev/null || sleep 5
+            echo "+$left" > "$WAKEALARM"
+            if [ -n "$(cat "$WAKEALARM")" ]; then
+                echo mem > /sys/power/state 2>/dev/null || sleep 5
+            else
+                log "wake alarm not armed, waiting ${left}s awake"
+                sleep $left
+            fi
         fi
         [ "$(button_presses)" != "$before" ] && return 1
     done
-    return 0
 }
 
 echo $$ > "$PIDFILE"

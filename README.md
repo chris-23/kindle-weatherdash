@@ -244,6 +244,15 @@ Lessons from testing on this PW3:
   second one (black note box without text). Draw with `-b` and refresh the
   region once with `-w -s`.
 - The Kindle firewall drops ping. Check whether it is online with ARP or SSH.
+- The RTC runs seconds ahead of the system clock (6–7 s on 2026-12-08, and the
+  gap grows). An absolute wake time in system time fires early; re-arming it
+  then lands in the past, which the kernel silently drops (`wakealarm` reads
+  back empty), so the Kindle slept with no alarm. The client now arms relative
+  alarms (`echo +SECONDS > wakealarm`), reads the alarm back before
+  `echo mem`, and waits out gaps under 30 s awake.
+- While the Kindle is mounted as a USB drive on a PC, `/mnt/us` is gone on the
+  Kindle side: SSH key login fails and the client cannot write its log. Eject
+  the drive first.
 
 ### Removing USBNetwork, MRPI, KUAL
 
@@ -255,6 +264,13 @@ Lessons from testing on this PW3:
   "Update Your Kindle" unless you mean to un-jailbreak.
 
 ## Troubleshooting
+
+**The Kindle shows an old image without any note.** It has not completed a
+cycle since then, most likely asleep without a wake alarm. Plug it into USB
+power (that wakes it), then read `/mnt/us/dashboard/dash.log` and the
+suspend/resume lines in `/var/log/messages` (`PM: Entering mem sleep`,
+`setting alarm1`). This happened once on 2026-12-08 13:02 because of the RTC
+offset described under the client's lessons; fixed since.
 
 **The Kindle shows an old image with "Keine Verbindung seit HH:MM".** The
 Kindle wakes up but cannot download from the Pi. Check the Kindle's log (plug it
