@@ -191,6 +191,10 @@ Backups of `/mnt/us` (outside this repo):
 
 1. Wi-Fi on (waits up to 30 s), download `weather.png` from the Pi (20 s
    timeout, one retry after 10 s). If the download fails, the old image stays.
+   The first attempt uses a fixed ARP entry for the Pi with the MAC learned
+   from the last good download (`/mnt/us/dashboard/pi_mac`, only on the
+   Kindle); the retry drops it and resolves the Pi normally. See
+   [Troubleshooting](#troubleshooting) for why.
 2. Draw it with `eips`; every 4th update is a full flashing refresh (hourly
    by day) against ghosting.
 3. Draw a note into the footer when needed: "Keine Verbindung seit HH:MM"
@@ -198,8 +202,8 @@ Backups of `/mnt/us` (outside this repo):
 4. Sleep until the next slot: :02/:17/:32/:47 from 06:00 to 23:00, hourly at
    :02 at night (two minutes after the Pi renders).
    - On battery: Wi-Fi off, RTC alarm, suspend to RAM.
-   - On USB power: stays awake with Wi-Fi on, so SSH works. To maintain the
-     Kindle, plug it in.
+   - On USB power: stays awake with Wi-Fi on, so SSH works within seconds of
+     plugging it in. To maintain the Kindle, plug it in.
 
 Settings are in `kindle/dashboard/config.sh`. Deploy with
 `kindle/deploy.sh` (USBNetwork must be on), which copies the client to
@@ -233,6 +237,10 @@ Lessons from testing on this PW3:
 - `start lab126_gui` reports "running" at once, but the Java UI needs about
   1.5 minutes before it draws anything.
 - FBInk ignores `-C`/`-B` for TrueType text; use `-h` for white on black.
+- Right after a resume, two FBInk refreshes in quick succession lost the
+  second one (black note box without text). Draw with `-b` and refresh the
+  region once with `-w -s`.
+- The Kindle firewall drops ping. Check whether it is online with ARP or SSH.
 
 ### Removing USBNetwork, MRPI, KUAL
 
@@ -242,6 +250,33 @@ Lessons from testing on this PW3:
 - KUAL: delete `documents/KUAL.sh` (the booklet in `/opt` stays, harmless).
 - Never put an official firmware `.bin` in the root folder or run
   "Update Your Kindle" unless you mean to un-jailbreak.
+
+## Troubleshooting
+
+**The Kindle shows an old image with "Keine Verbindung seit HH:MM".** The
+Kindle wakes up but cannot download from the Pi. Check the Kindle's log (plug it
+into USB power, then SSH works) and the Pi's web server log, which lists every
+download by the Kindle:
+
+```bash
+ssh root@musicpi journalctl -u kindle-weather-http -n 20
+ssh root@musicpi vcgencmd get_throttled        # 0x0 = no under-voltage since boot
+```
+
+What happened on 2026-12-08: the Pi rebooted at 00:11 after an under-voltage
+event. Between 00:13 and 01:02 its USB Wi-Fi stick (TP-Link TL-WN725N,
+RTL8188EU, driver `rtl8xxxu`) stopped receiving broadcasts while staying
+connected. Its own outgoing connections kept working, so every render fetched
+fresh weather, but no device on the LAN could resolve the Pi's IP with ARP:
+the Kindle's downloads failed with "Couldn't connect … after 3006 ms" from
+01:02 to 08:17. Unplugging the stick for 5 s fixed it; afterwards the Pi got a
+stronger power supply (`get_throttled` went from `0x50000` to `0x0`). The
+FRITZ!Box renews the Wi-Fi group key every 10 minutes; a single renewal did not
+break broadcast reception in a test, so the exact trigger is unknown.
+
+Since then the Kindle pins the Pi's MAC (learned automatically), so this hang
+no longer stops the dashboard. Other LAN access to the Pi (SSH, myMPD) is still
+affected while it lasts; replug the stick.
 
 ## Stopping and reverting
 

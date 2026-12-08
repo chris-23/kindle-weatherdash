@@ -14,6 +14,8 @@ export PATH="$PATH:/usr/sbin:/sbin"
 
 LOG="$DIR/dash.log"
 LAST_OK="$DIR/last_ok"  # epoch of the last successful download
+PI_MAC="$DIR/pi_mac"    # the Pi's MAC, learned after a good download (stays on the Kindle)
+PI_HOST=$(echo "$URL" | sed 's#^[a-z]*://##; s#[:/].*##')
 PNG=/tmp/dash.png
 PIDFILE=/tmp/dash.pid
 
@@ -56,14 +58,24 @@ wifi_up() {
     done
 }
 
+# The Pi's USB Wi-Fi stick sometimes stops receiving broadcasts: ARP lookups
+# for the Pi then fail although it is otherwise up. Attempt 1 uses the MAC
+# learned from the last good download; attempt 2 drops that entry and asks the
+# network normally, so a changed MAC cannot block downloads.
 fetch() {
+    [ -s "$PI_MAC" ] && arp -s "$PI_HOST" "$(cat "$PI_MAC")" 2>>"$LOG"
     for attempt in 1 2; do
         if curl -fsS --max-time 20 -o "$PNG.tmp" "$URL" 2>>"$LOG" &&
            [ "$(head -c 4 "$PNG.tmp" | tail -c 3)" = PNG ]; then
             mv "$PNG.tmp" "$PNG"
+            mac=$(awk -v h="$PI_HOST" '$1 == h && $3 != "0x0" {print $4}' /proc/net/arp)
+            [ -n "$mac" ] && [ "$mac" != "$(cat "$PI_MAC" 2>/dev/null)" ] && echo "$mac" > "$PI_MAC"
             return 0
         fi
-        [ $attempt = 1 ] && sleep 10
+        if [ $attempt = 1 ]; then
+            arp -d "$PI_HOST" 2>/dev/null
+            sleep 10
+        fi
     done
     return 1
 }
@@ -93,8 +105,11 @@ notes() {
     [ -z "$text" ] && return
     # A black box where the Pi draws its "Daten von" note, text centered in white.
     # With -t, FBInk ignores -C/-B, so -h (invert) gives white on black.
-    fbink -q -B BLACK -k top=1374,left=460,width=572,height=52
-    fbink -q -h -m -t regular="$NOTE_FONT",px=32,top=1381,left=460,right=40 "$text"
+    # Box and text are drawn without refreshing, then refreshed once: right after
+    # a resume, two quick refreshes in a row lost the text.
+    fbink -q -b -B BLACK -k top=1374,left=460,width=572,height=52
+    fbink -q -b -h -m -t regular="$NOTE_FONT",px=32,top=1381,left=460,right=40 "$text"
+    fbink -q -w -s top=1374,left=460,width=572,height=52
 }
 
 next_slot_secs() {
@@ -118,6 +133,8 @@ sleep_until() {  # $1 = epoch; returns 1 if the power button was pressed
     before=$(button_presses)
     while [ $(( $1 - $(date +%s) )) -gt 5 ]; do
         if on_power; then
+            # Awake with Wi-Fi on, so SSH works as soon as the Kindle is plugged in
+            [ "$(lipc-get-prop com.lab126.wifid enable)" = 1 ] || lipc-set-prop com.lab126.wifid enable 1
             sleep 5
         else
             lipc-set-prop com.lab126.wifid enable 0
