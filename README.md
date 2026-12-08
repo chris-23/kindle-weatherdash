@@ -21,6 +21,7 @@ Only the Pi talks to the weather API. The Kindle only downloads a finished image
 | `pi/icons.py` | Weather icons drawn with Pillow shapes (`python3 pi/icons.py out/icons.png` renders a contact sheet) |
 | `pi/config.toml` | Location, paths, fonts, rotation |
 | `pi/sample.json` | A saved Open-Meteo response for offline rendering |
+| `pi/wifiwatch.py` | Logs Wi-Fi broadcast reception on the Pi (see Troubleshooting) |
 | `kindle/dashboard/` | Kindle client: `dash.sh` loop, `config.sh`, `start.sh`, `stop.sh` |
 | `kindle/extensions/weatherdash/` | KUAL menu entry to start the dashboard |
 | `kindle/deploy.sh` | Copies the client to the Kindle over SSH |
@@ -85,6 +86,7 @@ The script is safe to run again after every change. It:
 | `kindle-weather.timer` | Starts the render at :00, :15, :30, :45 (`Persistent=true` catches up after downtime) |
 | `kindle-weather.service` | One render as `kindle-weather`, `Nice=19`, idle IO, `CPUQuota=50%`, read-only system |
 | `kindle-weather-http.service` | `python3 -m http.server 8081` on IPv4, serving only `/var/lib/kindle-weather/www` |
+| `kindle-weather-wifiwatch.service` | `wifiwatch.py`: logs whether `wlan0` still receives broadcast/multicast frames (log only, changes nothing; ~9 MB, only `CAP_NET_RAW`) |
 
 The image is at `http://musicpi:8081/weather.png` (or `http://192.168.178.56:8081/weather.png`).
 
@@ -93,6 +95,7 @@ The image is at `http://musicpi:8081/weather.png` (or `http://192.168.178.56:808
 ```bash
 ssh root@musicpi journalctl -u kindle-weather -n 20      # one line per render: time, CPU, peak RSS
 ssh root@musicpi systemctl list-timers kindle-weather.timer
+ssh root@musicpi journalctl -u kindle-weather-wifiwatch -n 20  # Wi-Fi hangs and hourly frame counts
 curl -o /tmp/w.png http://musicpi:8081/weather.png
 ```
 
@@ -277,6 +280,19 @@ break broadcast reception in a test, so the exact trigger is unknown.
 Since then the Kindle pins the Pi's MAC (learned automatically), so this hang
 no longer stops the dashboard. Other LAN access to the Pi (SSH, myMPD) is still
 affected while it lasts; replug the stick.
+
+`kindle-weather-wifiwatch` shows whether it happens again. Normally about two
+group-addressed frames per second arrive (the FRITZ!Box alone sends one every
+two seconds); after 5 minutes without any it logs a warning, and it logs when
+they come back and how long the gap was:
+
+```bash
+ssh root@musicpi journalctl -u kindle-weather-wifiwatch -p warning
+```
+
+If warnings keep appearing with the new power supply, options are a network
+cable, another Wi-Fi stick, or resetting the stick automatically (which
+interrupts music on the Pi for a few seconds each time).
 
 ## Stopping and reverting
 

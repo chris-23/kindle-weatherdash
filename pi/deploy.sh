@@ -31,8 +31,8 @@ echo "== reload, render once, start"
   python3 -m compileall -q $APP
   systemctl daemon-reload
   systemctl start kindle-weather.service || journalctl -u kindle-weather.service -n 20 --no-pager
-  systemctl enable --now kindle-weather.timer kindle-weather-http.service
-  systemctl restart kindle-weather-http.service
+  systemctl enable --now kindle-weather.timer kindle-weather-http.service kindle-weather-wifiwatch.service
+  systemctl restart kindle-weather-http.service kindle-weather-wifiwatch.service
   journalctl -u kindle-weather.service -n 3 --no-pager -o cat
   systemctl list-timers kindle-weather.timer --no-pager"
 

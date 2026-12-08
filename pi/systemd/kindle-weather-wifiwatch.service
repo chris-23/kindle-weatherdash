@@ -1,0 +1,24 @@
+[Unit]
+Description=Log whether the Pi's Wi-Fi still receives broadcasts (log only)
+After=network.target
+
+[Service]
+User=kindle-weather
+Group=kindle-weather
+ExecStart=/usr/bin/python3 /opt/kindle-weather/wifiwatch.py wlan0
+# A raw packet socket needs CAP_NET_RAW, nothing else
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+Nice=19
+# Re-attach after the stick is replugged (the interface disappears for a moment)
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_PACKET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
