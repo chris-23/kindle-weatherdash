@@ -192,8 +192,10 @@ Backups of `/mnt/us` (outside this repo):
 
 `kindle/dashboard/dash.sh` stops the Kindle UI and loops:
 
-1. Wi-Fi on (waits up to 30 s), download `weather.png` from the Pi (20 s
-   timeout, one retry after 10 s). If the download fails, the old image stays.
+1. Set the system clock from the RTC if they differ by 2 s or more. Wi-Fi on:
+   two attempts of 30 s, switched off and on in between; without Wi-Fi the
+   cycle ends there. Download `weather.png` from the Pi (20 s timeout, one
+   retry after 10 s). If the download fails, the old image stays.
    The first attempt uses a fixed ARP entry for the Pi with the MAC learned
    from the last good download (`/mnt/us/dashboard/pi_mac`, only on the
    Kindle); the retry drops it and resolves the Pi normally. See
@@ -232,6 +234,18 @@ battery level and power source; rotated at 256 KB to `dash.log.1`).
 ssh -o ForwardAgent=no -x root@192.168.178.28 tail -20 /mnt/us/dashboard/dash.log
 ```
 
+**Battery** (PW3, 1430 mAh; measured 2026-12-08/09 over 28.8 h on battery,
+from the PMIC's mAh readings in `/var/log/messages`, accurate to about 20 %):
+deep sleep takes about 0.95 mAh per hour (60 % of the total), one update about
+0.19 mAh. Estimated time from full to 15 %:
+
+| Schedule | Updates/day | mAh/day | Weeks |
+| --- | --- | --- | --- |
+| Every 15 min 06–23 h, hourly at night (current) | 75 | 37 | 4.7 |
+| Same, no updates at night | 68 | 36 | 4.8 |
+| Every 30 min by day, hourly at night | 41 | 31 | 5.7 |
+| Hourly all day | 24 | 27 | 6.3 |
+
 Lessons from testing on this PW3:
 
 - `stop framework` alone is not enough: `blanket` crashes about 30 s later,
@@ -250,6 +264,9 @@ Lessons from testing on this PW3:
   back empty), so the Kindle slept with no alarm. The client now arms relative
   alarms (`echo +SECONDS > wakealarm`), reads the alarm back before
   `echo mem`, and waits out gaps under 30 s awake.
+- The system clock loses about half a second per suspend cycle (~40 s a day),
+  while the RTC agrees with a PC to the second. Without correction the slots
+  drift later every day.
 - While the Kindle is mounted as a USB drive on a PC, `/mnt/us` is gone on the
   Kindle side: SSH key login fails and the client cannot write its log. Eject
   the drive first.

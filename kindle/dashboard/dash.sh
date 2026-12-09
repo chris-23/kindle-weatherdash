@@ -48,14 +48,31 @@ Die Kindle-Oberfläche startet (ca. 2 Minuten) …"
     start lab126_gui >/dev/null 2>&1
 }
 
+# The system clock loses about half a second per suspend (~40 s a day), so the
+# slots would drift; the RTC itself keeps time.
+sync_clock() {
+    rtc=$(cat "${WAKEALARM%/wakealarm}/since_epoch")
+    off=$(( rtc - $(date +%s) ))
+    [ ${off#-} -gt 1 ] && date -s "@$rtc" >/dev/null 2>&1
+}
+
+# Up to two attempts of 30 s, with Wi-Fi switched off and on in between
 wifi_up() {
-    lipc-set-prop com.lab126.wifid enable 1
-    i=0
-    while [ "$(lipc-get-prop com.lab126.wifid cmState)" != CONNECTED ]; do
-        i=$((i + 1))
-        [ $i -gt 30 ] && return 1
-        sleep 1
+    for try in 1 2; do
+        lipc-set-prop com.lab126.wifid enable 1
+        i=0
+        while [ $i -lt 30 ]; do
+            [ "$(lipc-get-prop com.lab126.wifid cmState)" = CONNECTED ] && return 0
+            i=$((i + 1))
+            sleep 1
+        done
+        log "wifi: not connected after 30 s (attempt $try)"
+        if [ $try = 1 ]; then
+            lipc-set-prop com.lab126.wifid enable 0
+            sleep 3
+        fi
     done
+    return 1
 }
 
 # The Pi's USB Wi-Fi stick sometimes stops receiving broadcasts: ARP lookups
@@ -163,10 +180,10 @@ log "start, battery $(battery)%"
 ui_stop
 n=0
 while :; do
+    sync_clock
     if ! wifi_up; then
-        log "wifi: not connected after 30 s"
-    fi
-    if fetch; then
+        result="no wifi"
+    elif fetch; then
         date +%s > "$LAST_OK"
         if [ $((n % FULL_REFRESH_EVERY)) -eq 0 ]; then draw full; else draw partial; fi
         n=$((n + 1))
