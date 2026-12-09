@@ -23,3 +23,6 @@ NOTE_FONT=/usr/java/lib/fonts/Amazon-Ember-Bold.ttf
 
 # Wake-up alarm for suspend on battery (PMIC RTC)
 WAKEALARM=/sys/class/rtc/rtc1/wakealarm
+
+# Start on boot: seconds in which a short press of the power button cancels it
+AUTOSTART_DELAY=60

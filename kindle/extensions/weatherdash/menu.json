@@ -10,6 +10,22 @@
 			"exitmenu": true,
 			"status": false,
 			"internal": "status Dashboard startet ..."
+		},
+		{
+			"name": "Autostart einschalten",
+			"action": "/mnt/us/dashboard/autostart-switch.sh",
+			"params": "on",
+			"exitmenu": false,
+			"status": false,
+			"internal": "status Autostart ist jetzt AN"
+		},
+		{
+			"name": "Autostart ausschalten",
+			"action": "/mnt/us/dashboard/autostart-switch.sh",
+			"params": "off",
+			"exitmenu": false,
+			"status": false,
+			"internal": "status Autostart ist jetzt AUS"
 		}
 		]
 	}

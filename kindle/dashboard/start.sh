@@ -6,5 +6,7 @@ if [ -f /tmp/dash.pid ] && kill -0 "$(cat /tmp/dash.pid)" 2>/dev/null; then
     echo "dashboard already running (pid $(cat /tmp/dash.pid))"
     exit 0
 fi
+# Counts as this boot's start: ending the dashboard must not trigger autostart.sh
+touch /tmp/weatherdash.booted
 setsid "$DIR/dash.sh" </dev/null >/dev/null 2>&1 &
 echo "dashboard started"

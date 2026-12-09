@@ -25,6 +25,7 @@ Only the Pi talks to the weather API. The Kindle only downloads a finished image
 | `kindle/dashboard/` | Kindle client: `dash.sh` loop, `config.sh`, `start.sh`, `stop.sh` |
 | `kindle/extensions/weatherdash/` | KUAL menu entry to start the dashboard |
 | `kindle/deploy.sh` | Copies the client to the Kindle over SSH |
+| `kindle/autostart-pkg/`, `kindle/build-autostart-pkg.sh` | Start-on-boot job and the script that builds its MRPI packages |
 
 ## The renderer
 
@@ -136,9 +137,10 @@ pi/uninstall.sh
 ssh -o ForwardAgent=no -x root@192.168.178.28     # key: ~/.ssh/id_ed25519
 ```
 
-SSH runs only while USBNetwork is on. After every Kindle restart, turn it on
-again in KUAL → USBNetwork → "\* Toggle USBNetwork \*" ("SSH at boot" is
-deliberately off). The USB cable then still works as a normal drive.
+SSH comes from USBNetwork, which starts at boot (the file `/mnt/us/usbnet/auto`,
+or KUAL → USBNetwork → "Enable SSH at boot"). It can be switched by hand with
+KUAL → USBNetwork → "\* Toggle USBNetwork \*". The USB cable still works as a
+normal drive.
 
 Settings in `/mnt/us/usbnet/etc/config` (the rest is default):
 `USE_WIFI="true"`, `USE_WIFI_SSHD_ONLY="true"` (SSH over Wi-Fi, USB stays
@@ -215,7 +217,8 @@ Settings are in `kindle/dashboard/config.sh`. Deploy with
 `/mnt/us/dashboard` and the KUAL entry to `/mnt/us/extensions/weatherdash`.
 
 **Start**: KUAL → Wetter-Dashboard → "Starten", or over SSH
-`/mnt/us/dashboard/start.sh`. Nothing starts at boot.
+`/mnt/us/dashboard/start.sh`, or by itself after a restart, see
+[Start on boot](#start-on-boot).
 
 **Stop / way out**, in order of preference:
 
@@ -225,7 +228,8 @@ Settings are in `kindle/dashboard/config.sh`. Deploy with
 2. Over SSH (only reachable while on USB power or between cycles):
    `/mnt/us/dashboard/stop.sh`.
 3. Hold the power button for about 40 s. The Kindle restarts into its normal
-   UI, because nothing starts the dashboard at boot.
+   UI; with start on boot installed, press the power button briefly during the
+   60 s countdown to stay there.
 
 **Log**: `/mnt/us/dashboard/dash.log` (one line per cycle with result,
 battery level and power source; rotated at 256 KB to `dash.log.1`).
@@ -270,6 +274,38 @@ Lessons from testing on this PW3:
 - While the Kindle is mounted as a USB drive on a PC, `/mnt/us` is gone on the
   Kindle side: SSH key login fails and the client cannot write its log. Eject
   the drive first.
+
+### Start on boot
+
+A small upstart job (`/etc/upstart/weatherdash.conf`) calls
+`/mnt/us/dashboard/autostart.sh` when the Kindle UI is ready. That script shows
+a 60 s countdown ("Wetter-Dashboard startet in … s") and then starts the
+dashboard. A short press of the power button cancels it.
+
+- **Once per boot**: ending the dashboard with the power button brings the UI
+  back and it stays (marker `/tmp/weatherdash.booted`, gone after a restart).
+- **Off/on**: KUAL → Wetter-Dashboard → "Autostart ausschalten" /
+  "Autostart einschalten". Over USB: create an empty file `NO_AUTOSTART` in the
+  `dashboard` folder, or delete `dashboard/autostart.sh`.
+- **No boot loops**: after three starts in a row in which the dashboard did not
+  complete a single cycle, autostart pauses. "Autostart einschalten" or a
+  manual start that completes a cycle resets it.
+
+Only the job file is on the system partition. It is installed and removed with
+MRPI packages:
+
+```bash
+kindle/build-autostart-pkg.sh    # builds both packages into out/ (kindletool runs on the Kindle)
+```
+
+- Install: copy `Update_weatherdash_autostart_install_pw3.bin` to
+  `mrpackages/`, then KUAL → Helper → Install MR Packages.
+- Remove: the same with `Update_weatherdash_autostart_uninstall_pw3.bin`. Never
+  put both in `mrpackages/` at once; MRPI installs everything it finds there.
+
+The jailbreak has a boot hook of its own (`/mnt/us/emergency.sh`, run by
+`kmc.conf`). It is left free on purpose: it is the way to rescue a Kindle whose
+UI no longer starts properly.
 
 ### Removing USBNetwork, MRPI, KUAL
 

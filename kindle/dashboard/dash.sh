@@ -6,7 +6,8 @@
 # and Wi-Fi off; on USB power it stays awake, so SSH keeps working.
 #
 # Ways out: press the power button (the loop notices and brings the UI back),
-# run stop.sh over SSH, or hold the power button ~40 s (nothing starts at boot).
+# run stop.sh over SSH, or hold the power button ~40 s to restart the Kindle and
+# cancel the start on boot (autostart.sh) with a short press.
 
 DIR=$(cd "$(dirname "$0")" && pwd)
 . "$DIR/config.sh"
@@ -194,6 +195,7 @@ while :; do
     notes
     secs=$(next_slot_secs)
     log "$result, battery $(battery)%, $(on_power && echo usb || echo battery), next in ${secs}s"
+    rm -f "$DIR/autostart_tries"  # got through a cycle, see autostart.sh
     if ! sleep_until $(( $(date +%s) + secs )); then
         log "power button: back to the Kindle UI"
         break
