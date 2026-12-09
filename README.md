@@ -268,9 +268,13 @@ Lessons from testing on this PW3:
   back empty), so the Kindle slept with no alarm. The client now arms relative
   alarms (`echo +SECONDS > wakealarm`), reads the alarm back before
   `echo mem`, and waits out gaps under 30 s awake.
-- The system clock loses about half a second per suspend cycle (~40 s a day),
-  while the RTC agrees with a PC to the second. Without correction the slots
-  drift later every day.
+- The Kindle's system clock loses roughly 10 s a day (8 s behind a PC on
+  2026-12-08, 21 s behind 29 h later), while the RTC agrees with the PC to about
+  a second. Without correction the slots slowly drift later.
+- Do not measure the Kindle's clock against the Pi: DietPi sets the Pi's clock
+  only at boot and once a day (`CONFIG_NTP_MODE=2`), and it was 36 s fast 20 h
+  after the last sync. That is harmless here, the Kindle fetches 2 minutes
+  after the render.
 - While the Kindle is mounted as a USB drive on a PC, `/mnt/us` is gone on the
   Kindle side: SSH key login fails and the client cannot write its log. Eject
   the drive first.

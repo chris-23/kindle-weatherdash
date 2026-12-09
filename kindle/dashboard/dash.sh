@@ -49,8 +49,8 @@ Die Kindle-Oberfläche startet (ca. 2 Minuten) …"
     start lab126_gui >/dev/null 2>&1
 }
 
-# The system clock loses about half a second per suspend (~40 s a day), so the
-# slots would drift; the RTC itself keeps time.
+# The system clock loses roughly 10 s a day, so the slots would slowly drift;
+# the RTC itself keeps time.
 sync_clock() {
     rtc=$(cat "${WAKEALARM%/wakealarm}/since_epoch")
     off=$(( rtc - $(date +%s) ))
